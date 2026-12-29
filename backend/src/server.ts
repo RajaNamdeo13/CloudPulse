@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import pg from 'pg';
+import { createApp } from './app.ts';
+import { startMonitor } from './monitor.ts';
+const url = process.env.DATABASE_URL || 'postgresql://cloudpulse:cloudpulse@localhost:5433/cloudpulse';
+const db = new pg.Pool({ connectionString: url });
+db.on('error', (e: Error) => console.error('database', e.message));
+await db.query(fs.readFileSync(new URL('./schema.sql', import.meta.url), 'utf8'));
+const port = process.env.PORT || 4000;
+const server = createApp(db).listen(port, () => console.log(`CloudPulse running on http://localhost:${port}`));
+const timer = startMonitor(db);
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { clearInterval(timer); server.close(() => db.end().then(() => process.exit(0))); server.closeAllConnections(); });

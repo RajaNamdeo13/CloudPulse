@@ -1,0 +1,37 @@
+import React, { useState } from 'react';
+import { Logo, Clouds } from './Sky';
+import type { Act, DashboardData, Incident as IncidentData } from './types';
+const time = (v: string | null) => v ? new Date(v).toLocaleString() : 'not yet';
+const Line = ({ values }: { values: number[] }) => { const max = Math.max(...values, 1); return <svg className="spark" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Recent response times"><polyline points={[...values].reverse().map((v, i) => `${i * 100 / Math.max(values.length - 1, 1)},${29 - v / max * 27}`).join(' ')} /></svg>; };
+const report = (i: IncidentData) => [`# ${i.service}: ${i.cause}`, `Started: ${time(i.started_at)}`, `Resolved: ${time(i.resolved_at)}`, '', '## Evidence', ...i.evidence.map(e => `- ${e}`), '', '## Actions', ...i.steps.map(s => `- [${s.done_at ? 'x' : ' '}] ${s.title}`)].join('\n');
+
+function Incident({ i, act }: { i: IncidentData; act: Act }) {
+  const [copied, setCopied] = useState(false);
+  return <article className="card"><div className="row"><h3>{i.service}: {i.cause}</h3><span className={`pill ${i.resolved_at ? 'healthy' : 'down'}`}>{i.resolved_at ? 'Resolved' : 'Open'}</span></div>
+    <small>{time(i.started_at)}</small><ul>{i.evidence.map(e => <li key={e}>{e}</li>)}</ul>
+    {i.steps.map(s => <button key={s.id} className={`step ${s.done_at ? 'done' : ''}`} disabled={!!s.auto || !!i.resolved_at} onClick={() => act(`steps/${s.id}`, 'PATCH', { done: !s.done_at })}><b>{s.done_at ? '✓' : '○'} {s.title}{s.auto && ' · automatic'}</b><small>{s.hint}</small></button>)}
+    {i.resolved_at && <button className="soft" onClick={() => { location.href = `/api/incidents/${i.id}/postmortem`; }}>Download postmortem</button>}
+    {i.resolved_at && <button className="soft" onClick={() => navigator.clipboard.writeText(report(i)).then(() => setCopied(true))}>{copied ? 'Copied' : 'Copy report'}</button>}</article>;
+}
+
+export default function Dashboard({ data, act, error }: { data: DashboardData; act: Act; error: string }) {
+  const [tab, setTab] = useState('Overview'), [form, setForm] = useState<{ name: string; url: string; interval_s: number | string }>({ name: '', url: '', interval_s: 15 }), [hook, setHook] = useState(data.webhook || ''), [saved, setSaved] = useState(false), [email, setEmail] = useState(data.email || ''), [tg, setTg] = useState(data.telegram || ''), [alertsSaved, setAlertsSaved] = useState(false);
+  const avgUp = (() => { const m = data.services.filter(x => x.uptime != null); return m.length ? m.reduce((n, x) => n + x.uptime!, 0) / m.length : null; })();
+  const open = data.incidents.filter(i => !i.resolved_at);
+  const measured = data.services.filter(s => s.uptime != null);
+  const stats = [['Services', data.services.length], ['Healthy', data.services.filter(s => s.status === 'HEALTHY').length], ['Open incidents', open.length], ['Average uptime, 24h', measured.length ? `${(measured.reduce((n, s) => n + s.uptime!, 0) / measured.length).toFixed(2)}%` : '—']];
+  const add = async (e: React.FormEvent) => { e.preventDefault(); if (await act('services', 'POST', { ...form, interval_s: Number(form.interval_s) })) setForm({ name: '', url: '', interval_s: 15 }); };
+  const cards = <div className="grid">{data.services.map(s => <article className="card" key={s.id}><div className="row"><h3>{s.name}</h3><span className={`pill ${s.status.toLowerCase()}`}>{s.status}</span></div><small>{s.url}</small><Line values={s.latencies || []} />
+    <p>Uptime <b>{s.uptime == null ? '—' : `${s.uptime}%`}</b> · P95 <b>{s.p95 == null ? '—' : `${s.p95} ms`}</b></p><small>Last check: {time(s.checked_at)}</small>
+    {tab === 'Services' && <div><button className="soft" onClick={() => act(`services/${s.id}`, 'PATCH', { paused: !s.paused })}>{s.paused ? 'Resume' : 'Pause'}</button> <button className="soft" onClick={() => window.confirm(`Delete ${s.name} and its history?`) && act(`services/${s.id}`, 'DELETE')}>Delete</button></div>}</article>)}
+    {!data.services.length && <p>No services yet. Add one in the Services tab.</p>}</div>;
+  return <div className="app"><Clouds /><aside><Logo />{['Overview', 'Services', 'Incidents', 'Settings'].map(t => <button key={t} className={t === tab ? 'active' : ''} onClick={() => setTab(t)}>{t}{t === 'Incidents' && open.length > 0 && ` (${open.length})`}</button>)}<button onClick={() => act('auth/logout', 'POST')}>Sign out</button></aside>
+    <main><div className="altitude"><b>{avgUp == null ? 'Ground level' : `${Math.round(avgUp * 230).toLocaleString()} feet`}</b><span>uptime altitude</span><div className="track"><i className="mark" style={{ bottom: `${avgUp ?? 0}%` }} /></div></div><h1 className="hero">{tab}</h1><p>Signed in as {data.user}</p>{error && <p className="error" role="alert">{error}</p>}
+      {tab === 'Overview' && <><div className="grid">{stats.map(([label, v]) => <div className="card" key={label}><small>{label}</small><h2>{v}</h2></div>)}</div>{open.map(i => <Incident key={i.id} i={i} act={act} />)}{cards}</>}
+      {tab === 'Services' && <><form className="card" onSubmit={add}><h3>Add a service</h3><input required placeholder="Name" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /><input required type="url" placeholder="Health check URL" value={form.url} onChange={e => setForm({ ...form, url: e.target.value })} /><label>Check every (seconds)<input type="number" min="5" max="3600" value={form.interval_s} onChange={e => setForm({ ...form, interval_s: e.target.value })} /></label><button className="blue">Start monitoring</button></form>{cards}</>}
+      {tab === 'Incidents' && <>{data.incidents.map(i => <Incident key={i.id} i={i} act={act} />)}{!data.incidents.length && <p>No incidents recorded.</p>}</>}
+      {tab === 'Settings' && <form className="card" onSubmit={async e => { e.preventDefault(); setSaved(await act('webhook', 'PUT', { url: hook })); }}><h3>Webhook alerts</h3><p>Paste a Slack, Discord or any webhook URL to be told when a service fails or recovers.</p><input type="url" placeholder="https://..." value={hook} onChange={e => { setHook(e.target.value); setSaved(false); }} /><button className="blue">Save and test</button>{saved && <p>Saved.</p>}</form>}
+      {tab === 'Settings' && <form className="card" onSubmit={async e => { e.preventDefault(); setAlertsSaved(await act('alerts', 'PUT', { email, telegram: tg })); }}><h3>Email and Telegram alerts</h3><p>Leave a field empty to turn it off. A test message is sent when you save.</p><input type="email" placeholder="you@example.com" value={email} onChange={e => { setEmail(e.target.value); setAlertsSaved(false); }} /><input placeholder="Telegram chat ID, e.g. 123456789" value={tg} onChange={e => { setTg(e.target.value); setAlertsSaved(false); }} /><button className="blue">Save and test</button>{alertsSaved && <p>Saved.</p>}</form>}
+      {tab === 'Settings' && <section className="card"><h3>Public status page</h3>{data.slug ? <><p>Share this link: <a href={`/status/${data.slug}`} target="_blank" rel="noreferrer">{`${location.origin}/status/${data.slug}`}</a></p><button className="soft" onClick={() => act('status-page', 'PUT', { enabled: false })}>Turn off</button></> : <><p>Show your services' status and uptime on a public page. Service URLs are never shown.</p><button className="blue" onClick={() => act('status-page', 'PUT', { enabled: true })}>Turn on</button></>}</section>}
+    </main></div>;
+}

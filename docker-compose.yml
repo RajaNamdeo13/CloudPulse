@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: cloudpulse
+      POSTGRES_PASSWORD: cloudpulse
+      POSTGRES_DB: cloudpulse
+    ports: ["127.0.0.1:5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloudpulse -d cloudpulse"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  demo:
+    build: ./services
+    ports: ["4101:4101"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4101/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  app:
+    build: .
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://cloudpulse:cloudpulse@db:5432/cloudpulse
+      ALLOW_PRIVATE_URLS: "true"
+    ports: ["4000:4000"]
+    depends_on:
+      db:
+        condition: service_healthy
+      demo:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  pgdata:

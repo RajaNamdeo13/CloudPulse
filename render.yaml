@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: cloudpulse
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false   # paste your PostgreSQL connection string in the Render dashboard
+      - key: ALLOW_PRIVATE_URLS
+        value: "false"
+  - type: web
+    name: cloudpulse-demo
+    runtime: docker
+    plan: free
+    dockerfilePath: ./services/Dockerfile
+    dockerContext: ./services
+    healthCheckPath: /health
