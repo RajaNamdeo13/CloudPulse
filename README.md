@@ -36,12 +36,12 @@
 <p align="center"><i>Landing page</i></p>
 
 <p align="center">
-  <img src="docs/screenshots/overview.png" alt="Dashboard overview" width="85%" />
+  <img src="docs/screenshots/Overview.png" alt="Dashboard overview" width="85%" />
 </p>
 <p align="center"><i>Dashboard overview with uptime and P95 latency</i></p>
 
 <p align="center">
-  <img src="docs/screenshots/incident.png" alt="Incident with evidence and recovery checklist" width="85%" />
+  <img src="docs/screenshots/Incidents.png" alt="Incident with evidence and recovery checklist" width="85%" />
 </p>
 <p align="center"><i>Incident with evidence and a recovery checklist</i></p>
 
