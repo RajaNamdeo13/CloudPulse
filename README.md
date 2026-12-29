@@ -23,7 +23,6 @@
 <hr>
 
 <p align="center">
-  <a href="YOUR-LIVE-URL"><b>Live Demo</b></a> &nbsp;•&nbsp;
   <a href="#screenshots"><b>Screenshots</b></a> &nbsp;•&nbsp;
   <a href="#run-locally"><b>Run Locally</b></a> &nbsp;•&nbsp;
   <a href="#how-it-works"><b>How It Works</b></a>
@@ -118,8 +117,23 @@ The UI runs at `http://localhost:5173` and the API at `http://localhost:4000`.
 ```bash
 docker compose up -d db
 npm run typecheck
-npm test
 ```
+
+Then run the tests with the database URL set.
+
+macOS / Linux:
+
+```bash
+TEST_DATABASE_URL=postgresql://cloudpulse:cloudpulse@localhost:5433/cloudpulse npm test
+```
+
+Windows PowerShell:
+
+```powershell
+$env:TEST_DATABASE_URL="postgresql://cloudpulse:cloudpulse@localhost:5433/cloudpulse"; npm test
+```
+
+> The integration test is skipped when `TEST_DATABASE_URL` is not set.
 
 ## Environment Variables
 
@@ -137,7 +151,8 @@ npm test
 |---|---|---|
 | POST | `/api/auth/:mode` | Register or log in |
 | GET | `/api/dashboard` | Services, incidents and settings |
-| POST / PATCH / DELETE | `/api/services` | Add, pause or delete a service |
+| POST | `/api/services` | Add a service |
+| PATCH / DELETE | `/api/services/:id` | Pause, resume or delete a service |
 | PATCH | `/api/steps/:id` | Tick a manual recovery step |
 | GET | `/api/incidents/:id/postmortem` | Download an incident report |
 | PUT | `/api/webhook`, `/api/alerts` | Configure alert channels |
@@ -165,7 +180,3 @@ Deploy on Render with a Blueprint from `render.yaml`, and set `DATABASE_URL` to 
 - Move health checks to separate workers with a Redis queue to scale across multiple instances.
 - Cause hints are rule-based, not AI.
 - Add more check types, such as TCP and keyword checks.
-
-## License
-
-Add a license of your choice, for example MIT.
